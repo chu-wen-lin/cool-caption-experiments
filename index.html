@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COOL Caption Experiments</title>
+<meta name="description" content="An English research write-up of two experiments on a live lecture captioning app: reducing rewrites in streaming machine translation using model confidence and display rules, and a poor-audio alert driven by speech recognition confidence. Organised as summary, questions, experiment design, and results, with a caption mock-up, distribution charts and result bars.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&display=swap">
+<style>
+/* VOICE work: a research write-up an admissions reader skims in a few minutes
+   IDEA a lab report set like a newspaper graphics page: summary, questions, design, results
+   PICTURE caption mock-up, confidence distributions, rule trade-off bars, result bars
+   COLOUR white ground, ink, grey-blue for what works, soft yellow for what fails
+   TYPE Libre Franklin 800 display + Libre Franklin text
+   LAYOUT one column of numbered sections, pictures full width; stacks on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--card:light-dark(#f4f4f2,#1b1e22);--ink:light-dark(#1b1d20,#e8e9eb);--mute:light-dark(#5f6368,#a3a8ae);--rule:light-dark(#dcdcd8,#33373c);--teal:light-dark(#4f6d88,#93abc3);--claret:light-dark(#d6ab3c,#e2c46e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,44px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance;max-width:22ch}
+h2{font-weight:800;font-size:clamp(22px,2.8vw,28px);line-height:1.1;margin:0 0 14px}
+h3{font-weight:700;font-size:18px;line-height:1.25;margin:22px 0 8px;text-wrap:balance}
+p{margin:0 0 10px;max-width:68ch}
+ul{margin:0 0 10px;padding-left:1.2em;max-width:68ch}
+li{margin-bottom:4px}
+.note{color:var(--mute);font-size:14px}
+section+section{border-top:2px solid var(--ink)}
+.t{color:var(--teal)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-top:6px solid var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px 40px;align-items:center}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.screen{background:#3b4250;border-radius:6px;padding:18px 20px;display:grid;gap:14px;box-shadow:inset 0 0 0 6px rgba(255,255,255,.05)}
+.cap{display:grid;gap:3px}
+.cap small{font-size:12px;color:#c8ccd2;margin-top:4px}
+.cap .en{font-weight:800;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;font-size:clamp(15px,1.5vw,17px);line-height:1.3}
+.cap .g{color:#b9bcc2}
+.cap.wrong .en{text-decoration:line-through;text-decoration-color:#e2c46e;text-decoration-thickness:2px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px;border-top:1px solid var(--rule)}
+.figs div{padding:10px 14px 10px 0;border-bottom:1px solid var(--rule)}
+.figs b{display:block;font-size:clamp(28px,3.6vw,36px);font-weight:800;line-height:1.1;white-space:nowrap}
+.figs span{font-size:14px;color:var(--mute)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 36px;margin-top:16px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.pb{display:grid;gap:10px;grid-template-rows:auto 1fr auto}
+.lbl{font-size:17px}
+.pb .screen,.pb .mini{height:100%;align-content:center}
+.alertmsg{justify-self:start;background:color-mix(in srgb,var(--claret) 30%,var(--bg));color:var(--ink);font-weight:700;font-size:14px;padding:5px 10px;border-radius:4px}
+.mini{border:1px solid var(--rule);border-radius:6px;padding:14px 16px;display:grid;gap:6px}
+.mini svg{width:100%;height:auto;max-height:110px}
+.mini .mt{font:17px "Libre Franklin",sans-serif;fill:var(--mute)}
+.figs{margin-top:4px}
+</style>
+<section class="band top">
+<div class="wrap">
+<h2 style="font-size:15px;color:var(--mute);font-weight:700;margin-bottom:8px">Summary</h2>
+<h1>Two problems in live lecture captions, both solved with the models' own confidence</h1>
+<p style="max-width:72ch">COOL Caption projects live captions and translations onto classroom screens. I studied two problems users reported, and the rules from both studies now run in production.</p>
+<div class="two">
+<div class="pb">
+<b class="lbl">Problem 1 · Translations keep rewriting</b>
+<div class="screen" role="img" aria-label="A provisional translation that is later rewritten">
+<div class="cap wrong"><small>Provisional, after the first few words</small><div class="en g">Please introduce yourself</div></div>
+<div class="cap"><small>Final, after the full sentence</small><div class="en">Should you trust self-reporting?</div></div>
+</div>
+<div class="figs"><div><b>−45%</b><span>rewrites per sentence</span></div><div><b>46%</b><span>wrong provisional translations hidden</span></div></div>
+</div>
+<div class="pb">
+<b class="lbl">Problem 2 · Poor audio makes captions unreadable</b>
+<div class="mini" role="img" aria-label="Average speech recognition confidence drops below 0.8 and the alert turns on">
+<div class="alertmsg">Low audio quality. Captions may be less accurate.</div>
+<svg viewBox="0 -6 400 158">
+<rect x="190" y="8" width="150" height="112" fill="color-mix(in srgb,var(--claret) 22%,transparent)"/>
+<text x="265" y="28" text-anchor="middle" class="mt">Alert on</text>
+<line x1="20" y1="54" x2="390" y2="54" stroke="var(--claret)" stroke-dasharray="5 4"/>
+<text x="24" y="47" class="mt">0.8</text>
+
+<polyline points="20,28 130,30 175,70 230,98 300,100 330,60 390,30" fill="none" stroke="var(--teal)" stroke-width="3"/>
+<line x1="20" y1="120" x2="390" y2="120" stroke="var(--rule)"/>
+<text x="140" y="146" text-anchor="middle" class="mt">audio turns poor</text>
+<text x="335" y="146" text-anchor="middle" class="mt">fixed</text>
+</svg>
+</div>
+<div class="figs"><div><b>12 / 12</b><span>unreadable recordings triggered the alert</span></div><div><b>5 / 5</b><span>live recordings matched human judgment</span></div></div>
+</div>
+</div>
+</div>
+</section>
+
+<style>
+.qs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px}
+@media(max-width:760px){.qs{grid-template-columns:minmax(0,1fr)}}
+.q{border-top:4px solid var(--teal);padding-top:12px}
+.q b{display:block;font-size:18px;line-height:1.3;margin-bottom:6px}
+</style>
+<section class="band">
+<div class="wrap">
+<h2>1. Questions</h2>
+<div class="qs">
+<div class="q"><span class="note">Problem 1 · Caption rewrites</span><b>Can the translation model's confidence tell which provisional translations are about to be rewritten?</b><p>And which display rules cut rewrites without showing wrong English or delaying correct words too much?</p></div>
+<div class="q"><span class="note">Problem 2 · Poor audio</span><b>Can the speech recognition model's confidence tell when audio is too poor to caption?</b><p>And how should an alert be set so it fires quickly on poor audio, stays quiet in a normal class and doesn't flap?</p></div>
+</div>
+</div>
+</section>
+
+<style>
+.dz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}
+@media(max-width:760px){.dz{grid-template-columns:minmax(0,1fr)}}
+dl{margin:0}
+dt{font-weight:700;margin-top:10px}
+dd{margin:2px 0 0;color:var(--mute);font-size:15px;max-width:60ch}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+thead th{border-bottom:2px solid var(--ink);font-size:14px}
+td:first-child{font-weight:700;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}td:first-child{white-space:normal}}
+</style>
+<section class="band">
+<div class="wrap">
+<h2>2. Experiment design</h2>
+<h3>Problem 1 · Caption rewrites</h3>
+<div class="dz">
+<dl>
+<dt>Data</dt><dd>Eight NTU lectures replayed at real speed through the captioning system. TranslateGemma 12B kept re-translating the unfinished sentence, and every English token's confidence was logged.</dd>
+<dt>Rewrite</dt><dd>Already-displayed English changes before the sentence is final. Adding words at the end does not count.</dd>
+</dl>
+<dl>
+<dt>Rewrites per sentence</dt><dd>Fewer means steadier captions.</dd>
+<dt>Wrong English hidden</dt><dd>Share of provisional text that differed from the final translation and a rule kept off screen.</dd>
+<dt>Correct characters delayed</dt><dd>Share of provisional text that matched the final translation but a rule showed later. This is the cost.</dd>
+</dl>
+</div>
+<div class="tw" style="margin-top:14px"><table>
+<thead><tr><th>Step</th><th>What was compared</th></tr></thead>
+<tbody>
+<tr><td>A. Prediction</td><td>Confidence of single tokens vs. confidence averaged over each provisional translation, scored by AUROC against whether the next update rewrote it</td></tr>
+<tr><td>B. Simple rules</td><td>Wait 1–3 more updates before rewriting vs. cap English at 2.5–4× the transcript length, replayed on logged captions</td></tr>
+<tr><td>C. Threshold vs. cap</td><td>Hold the previous translation when averaged confidence falls below 0.85–0.95, compared with the cap at a similar delay</td></tr>
+<tr><td>D. Combined</td><td>Every pairing of threshold (0.85–0.95) and cap (3–4.5×); picked the one that cut the most rewrites at the cap's delay</td></tr>
+</tbody></table></div>
+
+<h3>Problem 2 · Poor-audio alert</h3>
+<div class="dz">
+<dl>
+<dt>Data</dt><dd>Three lectures with human-made captions as ground truth, each degraded 12 ways with added noise, muffling, distance and echo, dropouts and clipping.</dd>
+<dt>Ground truth</dt><dd>By error rate, the 12 conditions split into should stay quiet, borderline (about 1 in 5 characters wrong) and should fire (1 in 3 or worse).</dd>
+</dl>
+<dl>
+<dt>Scenarios</dt><dd>A normal class (does it fire by mistake?), audio turning poor mid-lecture (how fast does it fire?) and audio recovering (how fast does it clear?).</dd>
+<dt>Tuned</dt><dd>Threshold, long and short window lengths and a hold time, swept on the degraded audio, then checked on five live recordings.</dd>
+</dl>
+</div>
+</div>
+</section>
+
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:6px 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.dist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px;margin:10px 0 18px}
+@media(max-width:700px){.dist{grid-template-columns:minmax(0,1fr)}}
+.dist h4{font-size:16px;margin:0 0 2px}
+.dist p{font-size:14px;color:var(--mute);margin:0 0 18px}
+.col{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;height:170px;align-items:end;border-bottom:2px solid var(--ink)}
+.bin{display:flex;gap:3px;align-items:end;height:100%}
+.bin i{flex:1;display:block;position:relative}
+.bin i span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11px;font-style:normal;color:var(--mute);padding-bottom:2px}
+.lab{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;font-size:12px;color:var(--mute);text-align:center;margin-top:4px}
+.fig{position:relative;height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Libre Franklin",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg .ax{fill:var(--mute)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin-top:6px}
+@media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
+.opt h4{font-size:16px;margin:0 0 8px}
+.opt.pick h4::after{content:"Shipped first";margin-left:10px;font-size:12px;font-weight:700;color:#fff;background:var(--teal);padding:2px 8px;vertical-align:2px}
+.br{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3.4em;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+.br .tr{height:18px;background:color-mix(in srgb,var(--rule) 45%,transparent)}
+.br .tr i{display:block;height:100%}
+.br b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin-top:6px}
+@media(max-width:820px){.bars{grid-template-columns:minmax(0,1fr)}}
+.m h4{font-size:15px;margin:0 0 6px}
+.m .br{grid-template-columns:8.5em minmax(0,1fr) 3.2em}
+.m .tr i{background:var(--mute)}
+.m .win .tr i{background:var(--teal)}
+.m .win{font-weight:700}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--rule)}
+.res div{padding:10px 12px 10px 0;border-bottom:1px solid var(--rule)}
+.res b{display:block;font-size:26px;font-weight:800;line-height:1.1;white-space:nowrap}
+.res span{font-size:14px;color:var(--mute)}
+.concl{background:var(--card);border-left:4px solid var(--teal);padding:12px 16px;margin:14px 0 0}
+.concl p{margin:0}
+h3.grp{font-size:20px;font-weight:800;margin-top:30px;padding-top:12px;border-top:1px solid var(--rule)}
+h3.grp+h3{margin-top:8px}
+</style>
+<section class="band">
+<div class="wrap">
+<h2>3. Results and conclusions</h2>
+
+<h3 class="grp">Problem 1 · Caption rewrites</h3>
+<h3>A. Averaged confidence separates rewrites; single-token confidence does not</h3>
+<div class="legend"><span><i style="background:var(--claret)"></i>Rewritten by the next update</span><span><i style="background:var(--teal)"></i>Kept</span></div>
+<div class="dist">
+<div><h4>Single token</h4><p>Both groups pile up near 1.0.</p><div class="col" id="dTok"></div><div class="lab"></div></div>
+<div><h4>Averaged per translation</h4><p>Translations about to be rewritten sit lower.</p><div class="col" id="dAvg"></div><div class="lab"></div></div>
+</div>
+<p class="note">Share of items in each confidence range (%), averaged over 8 lectures. Below, AUROC per lecture: 0.5 is a coin flip, 1 is perfect.</p>
+<div class="legend"><span><i style="background:var(--claret)"></i>Single token</span><span><i style="background:var(--teal)"></i>Averaged per translation</span></div>
+<div class="fig"><svg id="dots" role="img" aria-label="AUROC per lecture"></svg></div>
+
+<h3>B. Waiting cut rewrites but still showed wrong English; a length cap hid it</h3>
+<div class="pair">
+<div class="opt"><h4>Wait one more update</h4>
+<div class="br"><span>Rewrites cut</span><div class="tr"><i style="width:61%;background:var(--teal)"></i></div><b>61%</b></div>
+<div class="br"><span>Wrong English hidden</span><div class="tr"><i style="width:10%;background:var(--claret)"></i></div><b>10%</b></div></div>
+<div class="opt pick"><h4>Cap at 3× the transcript</h4>
+<div class="br"><span>Rewrites cut</span><div class="tr"><i style="width:20%;background:var(--claret)"></i></div><b>20%</b></div>
+<div class="br"><span>Wrong English hidden</span><div class="tr"><i style="width:51%;background:var(--teal)"></i></div><b>51%</b></div></div>
+</div>
+<p class="note">Similar delay (about 20%), averaged over 3 lectures. Students seeing wrong English mattered more than a few extra rewrites, so the cap shipped first.</p>
+
+<h3>C. The threshold and the cap each did one job better</h3>
+<p>At a similar delay, the confidence threshold cut more rewrites, while the length cap hid more wrong English. So I combined them.</p>
+<h3>D. Together they nearly tripled the cut in rewrites</h3>
+<div class="bars" id="bars"></div>
+<div class="concl"><p><b>Shipped:</b> keep the previous translation when averaged confidence falls below 0.9, and cap English at 4× the transcript. The cap was loosened from 3× to 4× to keep the delay about the same.</p></div>
+
+<h3 class="grp">Problem 2 · Poor-audio alert</h3>
+<h3>Wrong characters score far lower, and the alert matched human judgment</h3>
+<div class="pair">
+<div>
+<h4 style="font-size:16px;margin:0 0 8px">Median confidence</h4>
+<div class="br"><span>Correct characters</span><div class="tr"><i style="width:96%;background:var(--teal)"></i></div><b>0.96</b></div>
+<div class="br"><span>Wrong characters</span><div class="tr"><i style="width:60%;background:var(--claret)"></i></div><b>0.60</b></div>
+</div>
+<div class="res">
+<div><b class="t">12 / 12</b><span>should-fire conditions fired</span></div>
+<div><b>9 / 12</b><span>borderline conditions fired</span></div>
+<div><b>2 / 12</b><span>should-stay-quiet conditions fired, briefly</span></div>
+<div><b class="t">5 / 5</b><span>live recordings matched human judgment</span></div>
+</div>
+</div>
+<p class="note" style="margin-top:8px">The two brief alerts came from a music lecture whose clean audio already had a 15% error rate.</p>
+<div class="concl"><p><b>Shipped:</b> the alert turns on when the 30-second and 15-second average confidence both fall below 0.8, and turns off only after the 15-second average stays above 0.8 for 5 seconds. Without that hold, it switched off and back on 50 times across the 12 should-fire runs. Known hallucinated phrases count as zero.</p></div>
+</div>
+</section>
+
+<script>
+{
+const B=["<0.8","0.8–0.9","0.9–0.95","0.95–0.98","≥0.98"];
+const DI={dTok:[[18.4,7.6,5.6,6.8,61.6],[10.3,5.4,5.0,6.4,72.9]],dAvg:[[6.0,28.0,28.9,17.2,19.8],[2.7,9.8,17.0,15.8,54.7]]};
+for(const [id,[r,k]] of Object.entries(DI)){const el=document.getElementById(id);el.innerHTML=B.map((_,i)=>`<div class="bin"><i style="height:${r[i]/80*100}%;background:var(--claret)"><span>${Math.round(r[i])}</span></i><i style="height:${k[i]/80*100}%;background:var(--teal)"><span>${Math.round(k[i])}</span></i></div>`).join("");el.nextElementSibling.innerHTML=B.map(b=>`<span>${b}</span>`).join("");}
+
+const L=[.57,.72,.57,.82,.58,.67,.56,.69,.58,.71,.57,.74,.57,.73,.56,.74];
+const s=document.getElementById("dots");
+const draw=()=>{
+const W=s.clientWidth,H=s.clientHeight,nar=W<520;
+const ml=74,mr=46,mt=10,mb=28;
+const x=v=>ml+(v-.5)/(.85-.5)*(W-ml-mr);
+const n=L.length/2,rh=(H-mt-mb)/n;
+let h="";
+for(const t of nar?[.5,.6,.7,.8]:[.5,.55,.6,.65,.7,.75,.8,.85]){h+=`<line x1="${x(t)}" x2="${x(t)}" y1="${mt}" y2="${H-mb}" stroke="var(--rule)" stroke-width="${t===.5?2:1}"/><text class="ax" x="${x(t)}" y="${H-8}" text-anchor="middle">${t.toFixed(2)}</text>`;}
+for(let i=0;i<n;i++){
+const a=L[2*i],b=L[2*i+1],y=mt+rh*(i+.5);
+h+=`<text x="${ml-12}" y="${y+4}" text-anchor="end">Course ${i+1}</text>`;
+h+=`<line x1="${x(a)}" x2="${x(b)}" y1="${y}" y2="${y}" stroke="var(--rule)" stroke-width="3"/>`;
+h+=`<circle cx="${x(a)}" cy="${y}" r="6" fill="var(--claret)"/><circle cx="${x(b)}" cy="${y}" r="6" fill="var(--teal)"/>`;
+h+=`<text x="${x(b)+11}" y="${y+4}">${b.toFixed(2)}</text>`;
+}
+s.innerHTML=h;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+const M=[
+["Rewrites per sentence",3,v=>v.toFixed(2),[["No rules",2.17],["3× cap",1.82],["Threshold + cap",1.18,1]]],
+["Wrong English hidden",100,v=>v+"%",[["No rules",0],["3× cap",47],["Threshold + cap",46,1]]],
+["Correct characters delayed",100,v=>"~"+v+"%",[["No rules",0],["3× cap",18],["Threshold + cap",20,1]]]
+];
+document.getElementById("bars").innerHTML=M.map(([t,max,f,rows])=>`<div class="m"><h4>${t}</h4>${rows.map(([n,v,w])=>`<div class="br${w?" win":""}"><span>${n}</span><div class="tr"><i style="width:${v/max*100}%"></i></div><b>${v===0?"—":f(v)}</b></div>`).join("")}</div>`).join("");
+}
+</script>
+</body>
+</html>
